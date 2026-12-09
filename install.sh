@@ -1,5 +1,7 @@
 #!/bin/bash
 set -e
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CONSTRAINTS="$SCRIPT_DIR/constraints.txt"
 
 # Local variables
 ENV_NAME=p3
@@ -86,13 +88,13 @@ export CUDA_HOME=$CONDA_PREFIX
 export PATH=$CUDA_HOME/bin:$PATH
 export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
 
-pip install -e .
+pip install -c "$CONSTRAINTS" -e .
 
 echo "________________ Install Pytorch_Lydorn and Lydorn_Utils for FFL _______________"
 cd ./ffl_submodules/lydorn_utils
-pip install -e .
+pip install -c "$CONSTRAINTS" -e .
 cd ../pytorch_lydorn
-pip install -e .
+pip install -c "$CONSTRAINTS" -e .
 cd ../..
 
 ### take this out of the script because it doesn't work on the front end of g5k and probably jz too, because cuda is not properly installed there
