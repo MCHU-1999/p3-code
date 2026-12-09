@@ -80,7 +80,7 @@ echo
 
 # conda install -c nvidia cuda-nvcc cuda-toolkit=12.6 -y
 conda install -c nvidia cuda-nvcc cuda-toolkit -y
-pip install torch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2
+pip install -c "$CONSTRAINTS" torch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2
 
 # export TORCH_CUDA_ARCH_LIST="6.0;6.1;7.0;7.5;8.0;8.6;8.6+PTX"
 export TORCH_CUDA_ARCH_LIST="7.0;8.0;9.0+PTX"   # Build only for the GPUs we actually have
