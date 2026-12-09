@@ -97,9 +97,9 @@ cd ../..
 ### take this out of the script because it doesn't work on the front end of g5k and probably jz too, because cuda is not properly installed there
 ### instead run this inside the job submission script
 ## make the afm module for hisup
-echo "________________ Install AFM module for HiSup _______________"
-cd ./pixelspointspolygons/models/hisup/afm_module
-make
+# echo "________________ Install AFM module for HiSup _______________"
+# cd ./pixelspointspolygons/models/hisup/afm_module
+# make
 
 echo "________________ Installation Completed Successfully _______________"
 echo "Run 'conda activate ${ENV_NAME}' to activate the environment."
