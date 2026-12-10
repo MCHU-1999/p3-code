@@ -18,7 +18,7 @@ def main():
         repo_id="rsi/PixelsPointsPolygons",
         repo_type="dataset",
         local_dir=dataset_root,
-        local_dir_use_symlinks=False
+        # local_dir_use_symlinks=False
     )
     print(f"✅ Dataset successfully downloaded to: {dataset_root}")
 
