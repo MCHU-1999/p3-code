@@ -29,18 +29,19 @@ INPUT=${1:-$PWD/input_data/PC.copc.laz}
 shift || true
 [ -f "$INPUT" ] || { echo "ERROR: input file not found: $INPUT"; exit 1; }
 
-# The package cannot be imported without HiSup's compiled extensions: build them once if missing
-AFM=pixelspointspolygons/models/hisup/afm_module
-built() { compgen -G "$AFM/afm_op/CUDA*.so" > /dev/null && compgen -G "$AFM/squeeze/squeeze*.so" > /dev/null; }
-if ! built; then
-    echo "--- Building HiSup extensions ---"
-    export CUDA_HOME=$CONDA_PREFIX
-    export PATH=$CUDA_HOME/bin:$PATH
-    export TORCH_CUDA_ARCH_LIST="7.0;8.0;9.0+PTX"
-    nvcc --version
-    make -C "$AFM" || true
-    built || { echo "ERROR: building the HiSup extensions failed, see the log above"; exit 1; }
-fi
+# # Technically we don't need to build the HiSup extensions here.
+# # The package cannot be imported without HiSup's compiled extensions: build them once if missing
+# AFM=pixelspointspolygons/models/hisup/afm_module
+# built() { compgen -G "$AFM/afm_op/CUDA*.so" > /dev/null && compgen -G "$AFM/squeeze/squeeze*.so" > /dev/null; }
+# if ! built; then
+#     echo "--- Building HiSup extensions ---"
+#     export CUDA_HOME=$CONDA_PREFIX
+#     export PATH=$CUDA_HOME/bin:$PATH
+#     export TORCH_CUDA_ARCH_LIST="7.0;8.0;9.0+PTX"
+#     nvcc --version
+#     make -C "$AFM" || true
+#     built || { echo "ERROR: building the HiSup extensions failed, see the log above"; exit 1; }
+# fi
 
 # out_path: the weights were downloaded straight into ./pretrained
 srun python scripts/predict_copc.py \
