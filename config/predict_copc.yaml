@@ -1,0 +1,34 @@
+# Config for scripts/predict_copc.py: building polygons from one large (COPC) LiDAR file.
+# Same building blocks as config.yaml, but defaults to the Pix2Poly LiDAR-only model
+# and does not write Hydra logs into the checkpoint folder.
+#
+# Usage:
+#   python scripts/predict_copc.py input_file=/path/to/tile.copc.laz
+#   python scripts/predict_copc.py input_file=... output_file=out.geojson batch_size=32
+
+defaults:
+  - host: default
+  - run_type: release
+  - experiment: p2p_lidar
+  - training: default
+  - evaluation: val
+  - _self_
+
+# where the experiment's checkpoints/ folder lives (same rule as config.yaml)
+output_dir: ${.experiment.dataset.out_path}/${.experiment.model.name}/${.experiment.encoder.in_size}/${.experiment.name}
+checkpoint: best_val_iou
+num_workers: ${.run_type.num_workers}
+
+# ---- task settings ----
+input_file: ???          # .las / .laz / .copc.laz, projected CRS in meters
+output_file: null        # default: <input name>_buildings.geojson next to the input
+gsd: 0.25                # m per pixel the model was trained at -> tile = in_size * gsd = 56 m
+batch_size: 16           # tiles per forward pass
+min_points: 500          # skip tiles with fewer points (empty / no data)
+drop_noise: true         # drop ASPRS noise classes 7 and 18 before tiling
+merge_border_polygons: true  # merge building parts cut by tile borders
+merge_tolerance: 0.5     # [m] how close two parts must be across a border to be merged
+
+hydra:
+  run:
+    dir: outputs/predict_copc/${now:%Y-%m-%d_%H-%M-%S}

@@ -1,6 +1,6 @@
 name: default
-dataset_root: /path/to/your/dataset/root
-model_root: /path/to/your/model/root
+dataset_root: ${oc.env:HOME}/datasets/p3_dataset
+model_root: pretrained  # relative to where you launch the script: run from the repo root
 
 multi_gpu: false
 device: cuda

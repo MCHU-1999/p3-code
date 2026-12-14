@@ -22,6 +22,7 @@ def main():
             "ffl/224/v5_lidar_bs2x16_mnv64/*",
             "hisup/224/lidar_pp_vit_cnn_bs2x16_mnv64/*",
             "pix2poly/224/lidar_pp_vit_bs2x16_mnv64/*",
+            "backbones/dino_deitsmall8_pretrain.pth",  # ViT backbone, needed to build all three models
         ],
     )
     print(f"✅ Pretrained models successfully downloaded to: {model_root}")
