@@ -6,7 +6,7 @@ defaults:
 
 name: lidar_pp_vit_bs2x16_mnv64
 group_name: v2_${.model.name}
-project_name: HiSup
+project_name: pix2poly
 
 lidar_dropout: null
 

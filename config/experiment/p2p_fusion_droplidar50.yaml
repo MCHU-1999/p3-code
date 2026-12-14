@@ -6,7 +6,7 @@ defaults:
 
 name: droplidar50
 group_name: v3_${.model.name}
-project_name: HiSup
+project_name: pix2poly
 
 lidar_dropout: 0.5
 
