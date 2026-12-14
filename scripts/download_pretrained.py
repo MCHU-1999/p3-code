@@ -18,7 +18,11 @@ def main():
         repo_id="rsi/PixelsPointsPolygons",  # replace with your actual model repo
         repo_type="model",
         local_dir=model_root,
-        local_dir_use_symlinks=False
+        allow_patterns=[
+            "ffl/224/v5_lidar_bs2x16_mnv64/*",
+            "hisup/224/lidar_pp_vit_cnn_bs2x16_mnv64/*",
+            "pix2poly/224/lidar_pp_vit_bs2x16_mnv64/*",
+        ],
     )
     print(f"✅ Pretrained models successfully downloaded to: {model_root}")
 
