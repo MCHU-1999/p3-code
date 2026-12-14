@@ -79,8 +79,7 @@ echo "________________ Install Required Packages _______________"
 echo
 
 # conda install -c nvidia cuda-nvcc cuda-toolkit=12.6 -y
-# conda install -c nvidia cuda-nvcc cuda-toolkit -y
-conda install -c nvidia/label/cuda-12.1.1 cuda-toolkit -y
+conda install --override-channels -c nvidia/label/cuda-12.1.1 cuda-toolkit -y
 pip install -c "$CONSTRAINTS" torch==2.2.2 torchvision==0.17.2 torchaudio==2.2.2
 
 # export TORCH_CUDA_ARCH_LIST="6.0;6.1;7.0;7.5;8.0;8.6;8.6+PTX"
