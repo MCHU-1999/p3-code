@@ -1,4 +1,5 @@
 # Directories
+pretrained
 slurm/*log
 core-python*
 __pycache__
