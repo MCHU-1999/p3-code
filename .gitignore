@@ -1,5 +1,6 @@
 # Directories
 pretrained
+input_data
 slurm/*log
 core-python*
 __pycache__
