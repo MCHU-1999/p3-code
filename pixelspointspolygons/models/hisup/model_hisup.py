@@ -14,7 +14,7 @@ from ..vision_transformer import ViTCNN
 from ..multitask_head import MultitaskHead
 from ..fusion_layers import FusionHRNet, EarlyFusionViTCNN
 from ..hrnet import HighResolutionNet as HRNet48v2
-from .afm_module.afm_op import afm
+# from .afm_module.afm_op import afm
 from .polygon import get_pred_junctions, generate_polygon
 
 def cross_entropy_loss_for_junction(logits, positive):
@@ -92,6 +92,8 @@ class AnnotationEncoder:
         else:
             lines = torch.cat((junctions[edges_positive[:,0]], junctions[edges_positive[:,1]]),dim=-1)
             shape_info = torch.IntTensor([[0, lines.size(0), height, width]])
+            
+            from .afm_module.afm_op import afm
             afmap, label = afm(lines, shape_info.cuda(), height, width)
 
         xint, yint = junctions[:,0].long(), junctions[:,1].long()
