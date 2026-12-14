@@ -23,7 +23,7 @@ module purge
 module load anaconda-py3/2024.06
 conda activate p3
 
-cd ~/work/projects/p3-code/
+cd ~/work/p3-code/
 
 INPUT=${1:-$PWD/input_data/PC.copc.laz}
 shift || true
