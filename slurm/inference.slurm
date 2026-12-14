@@ -1,12 +1,12 @@
 #!/bin/bash
 #SBATCH --job-name=inference
-#SBATCH --account=aiv@v100              # GPU hours, not aiv@cpu (check with idrproj)
-#SBATCH --constraint=v100-32g
-#SBATCH --qos=qos_gpu-dev               # short queue, 2h maximum; remove for longer jobs
+#SBATCH --account=aiv@a100
+#SBATCH --constraint=a100
+#SBATCH --qos=qos_gpu_a100-dev
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=10
+#SBATCH --cpus-per-task=8
 #SBATCH --hint=nomultithread
 #SBATCH --time=01:00:00
 #SBATCH --output=%x_%j.out
@@ -20,6 +20,7 @@ set -eo pipefail
 echo "--- Predict buildings --- Job ${SLURM_JOB_ID} on $(hostname), $(date)"
 
 module purge
+module load arch/a100
 module load anaconda-py3/2024.06
 conda activate p3
 
