@@ -1,5 +1,6 @@
 # Config for scripts/predict_dim.py: building outlines from many small .las/.laz point clouds,
-# each one already clipped to a building's bounding box. Pix2Poly LiDAR-only model by default.
+# each one already clipped to a building's bounding box and stretched to fill one model window.
+# Pix2Poly LiDAR-only model by default.
 #
 # Usage:
 #   python scripts/predict_dim.py input_dir=/path/to/dim_classified
@@ -23,12 +24,10 @@ input_dir: ???           # folder with .las/.laz files, projected CRS in meters
 pattern: "*.la[sz]"
 output_file: null        # default: <input_dir>_buildings.geojson
 gsd: 0.25                # m per pixel the model was trained at -> window = in_size * gsd = 56 m
-batch_size: 16           # windows per forward pass
-min_points: 500          # skip windows with fewer points
+batch_size: 16           # files (one window each) per forward pass
+min_points: 500          # skip files with fewer points
 drop_noise: true         # drop ASPRS noise classes 7 and 18
 keep: all                # all: every predicted polygon | largest: only the largest polygon per file
-merge_border_polygons: true  # for buildings larger than one window: merge parts cut by window borders
-merge_tolerance: 0.5     # [m]
 
 hydra:
   run:

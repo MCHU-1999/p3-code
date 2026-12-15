@@ -1,9 +1,10 @@
 """Predict building outlines on a folder of small LiDAR / point cloud files (.las/.laz) with Pix2Poly.
 
 Each file is expected to hold the points of one building, clipped to its bounding box.
-The building is centered in the model's 56 m x 56 m window; buildings larger than that are
-covered by a grid of windows centered on the building, and parts cut by window borders are
-merged. All outlines are written to one GeoJSON file, tagged with the source file name.
+The bounding box is stretched (independently in x and y) to fill the model's 56 m x 56 m window,
+minus a small margin, so every building is seen in exactly one window with no empty space around it.
+Predicted outlines are mapped back with the inverse stretch, so they come out at the building's
+true size and position. All outlines are written to one GeoJSON file, tagged with the source file name.
 
 Run from the repo root (config: config/predict_dim.yaml):
     python scripts/predict_dim.py input_dir=/path/to/dim_classified
@@ -11,7 +12,6 @@ Run from the repo root (config: config/predict_dim.yaml):
 
 import glob
 import json
-import math
 import os
 import time
 
@@ -25,8 +25,11 @@ from tqdm import tqdm
 from pixelspointspolygons.predict import Pix2PolyPredictor
 from pixelspointspolygons.misc.shared_utils import setup_hydraconf
 
-# shared tiling helpers (scripts/ is on sys.path when running scripts/predict_dim.py)
-from predict_copc import normalize_tile, pixel_to_map, merge_across_borders
+# shared helpers (scripts/ is on sys.path when running scripts/predict_dim.py)
+from predict_copc import normalize_tile, pixel_to_map
+
+# fraction of the window the stretched bounding box fills (keeps walls off the window edge)
+MARGIN = 0.9
 
 
 def load_points(path, drop_noise):
@@ -41,21 +44,17 @@ def load_points(path, drop_noise):
     return xyz, crs
 
 
-def make_windows(xyz, window_m, min_points):
-    """Cover the building's bounding box with the smallest grid of windows, centered on it.
-    Returns the grid origin and a list of (ix, iy, point_indices)."""
+def fit_to_window(xyz, window_m):
+    """Stretch x and y independently around the bounding-box center so the box fills
+    MARGIN * window_m on both axes. Returns the stretched points, the center and the
+    per-axis scale; the inverse is center + (p - center) / scale."""
     mn, mx = xyz[:, :2].min(axis=0), xyz[:, :2].max(axis=0)
-    n = np.maximum(np.ceil((mx - mn) / window_m), 1).astype(int)
-    origin = (mn + mx) / 2 - n * window_m / 2
-    cell = np.floor((xyz[:, :2] - origin) / window_m).astype(int)
-    cell = np.clip(cell, 0, n - 1)  # points exactly on the max edge
-    windows = []
-    for ix in range(n[0]):
-        for iy in range(n[1]):
-            idx = np.flatnonzero((cell[:, 0] == ix) & (cell[:, 1] == iy))
-            if len(idx) >= min_points:
-                windows.append((ix, iy, idx))
-    return origin, windows
+    center = (mn + mx) / 2
+    extent = np.maximum(mx - mn, 1e-6)
+    scale = MARGIN * window_m / extent
+    out = xyz.copy()
+    out[:, :2] = center + (xyz[:, :2] - center) * scale
+    return out, center, scale
 
 
 @hydra.main(config_path="../config", config_name="predict_dim", version_base="1.3")
@@ -78,10 +77,9 @@ def main(cfg):
     predictor.setup_model()
     predictor.load_checkpoint()
 
-    # ---- cut every file into windows ----
+    # ---- one stretched window per file ----
     window_m = cfg.experiment.encoder.in_size * cfg.gsd
-    jobs = []      # (file index, ix, iy, x0, y0, normalized points)
-    origins = []   # grid origin per file
+    jobs = []  # (file index, center, scale, normalized points)
     crs = None
     for f_idx, path in enumerate(files):
         xyz, file_crs = load_points(path, cfg.drop_noise)
@@ -89,14 +87,14 @@ def main(cfg):
             crs = file_crs
         elif file_crs is not None and file_crs != crs:
             logger.warning(f"{os.path.basename(path)} has a different CRS than the first file; output uses the first one")
-        origin, windows = make_windows(xyz, window_m, cfg.min_points)
-        origins.append(origin)
-        if not windows:
+        if len(xyz) < cfg.min_points:
             logger.warning(f"{os.path.basename(path)}: fewer than {cfg.min_points} points, skipped")
-        for ix, iy, idx in windows:
-            x0, y0 = origin[0] + ix * window_m, origin[1] + iy * window_m
-            jobs.append((f_idx, ix, iy, x0, y0, normalize_tile(xyz[idx], x0, y0, cfg)))
-    logger.info(f"{len(files)} files -> {len(jobs)} windows of {window_m:.0f} m x {window_m:.0f} m")
+            continue
+        stretched, center, scale = fit_to_window(xyz, window_m)
+        x0, y0 = center - window_m / 2
+        jobs.append((f_idx, center, scale, normalize_tile(stretched, x0, y0, cfg)))
+        logger.info(f"{os.path.basename(path)}: {len(xyz)} points, scale x {scale[0]:.2f}, y {scale[1]:.2f}")
+    logger.info(f"{len(files)} files -> {len(jobs)} windows")
 
     # ---- inference ----
     per_file = [[] for _ in files]
@@ -104,43 +102,42 @@ def main(cfg):
     with torch.no_grad():
         for start in tqdm(range(0, len(jobs), cfg.batch_size), desc="Predicting"):
             batch = jobs[start:start + cfg.batch_size]
-            lidar = torch.nested.nested_tensor([j[5] for j in batch], layout=torch.jagged).to(predictor.device)
+            lidar = torch.nested.nested_tensor([j[3] for j in batch], layout=torch.jagged).to(predictor.device)
             batch_polygons = predictor.batch_to_polygons(None, lidar, predictor.model, predictor.tokenizer)
 
-            for (f_idx, ix, iy, x0, y0, _), polys in zip(batch, batch_polygons):
+            for (f_idx, center, scale, _), polys in zip(batch, batch_polygons):
+                x0, y0 = center - window_m / 2
                 for p in polys:
                     p = p.cpu().numpy() if torch.is_tensor(p) else np.asarray(p)
                     if len(p) < 3:
                         continue
-                    geom = Polygon(pixel_to_map(p, x0, y0, cfg))
+                    xy = pixel_to_map(p, x0, y0, cfg)        # stretched map coordinates
+                    xy = center + (xy - center) / scale       # undo the stretch
+                    geom = Polygon(xy)
                     if not geom.is_valid:
                         geom = geom.buffer(0)
                     for part in getattr(geom, "geoms", [geom]):
                         if not part.is_empty and part.area > 0:
-                            per_file[f_idx].append({"geom": part, "tile": (ix, iy)})
+                            per_file[f_idx].append(part)
     logger.info(f"Inference took {time.time() - t0:.1f} s")
 
-    # ---- per file: merge window borders, select, collect ----
+    # ---- per file: select, collect ----
     out = []
     for f_idx, path in enumerate(files):
-        feats = per_file[f_idx]
-        if cfg.merge_border_polygons and len({f["tile"] for f in feats}) > 1:
-            feats = merge_across_borders(feats, window_m, origins[f_idx], cfg.merge_tolerance)
-        feats = sorted(feats, key=lambda f: f["geom"].area, reverse=True)
+        geoms = sorted(per_file[f_idx], key=lambda g: g.area, reverse=True)
         if cfg.keep == "largest":
-            feats = feats[:1]
+            geoms = geoms[:1]
         name = os.path.splitext(os.path.basename(path))[0]
-        if not feats:
+        if not geoms:
             logger.warning(f"{name}: no building detected")
-        for rank, f in enumerate(feats):
+        for rank, g in enumerate(geoms):
             out.append({
                 "type": "Feature",
-                "geometry": mapping(f["geom"]),
+                "geometry": mapping(g),
                 "properties": {
                     "file": name,
                     "rank": rank,  # 0 = largest polygon of this file
-                    "area_m2": round(f["geom"].area, 2),
-                    "merged": len(f.get("merged_from_tiles", [])) > 1,
+                    "area_m2": round(g.area, 2),
                 },
             })
 
