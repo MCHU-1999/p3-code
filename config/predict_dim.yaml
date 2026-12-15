@@ -1,0 +1,35 @@
+# Config for scripts/predict_dim.py: building outlines from many small .las/.laz point clouds,
+# each one already clipped to a building's bounding box. Pix2Poly LiDAR-only model by default.
+#
+# Usage:
+#   python scripts/predict_dim.py input_dir=/path/to/dim_classified
+#   python scripts/predict_dim.py input_dir=... output_file=out.geojson keep=largest
+
+defaults:
+  - host: default
+  - run_type: release
+  - experiment: p2p_lidar
+  - training: default
+  - evaluation: val
+  - _self_
+
+# where the experiment's checkpoints/ folder lives (same rule as config.yaml)
+output_dir: ${.experiment.dataset.out_path}/${.experiment.model.name}/${.experiment.encoder.in_size}/${.experiment.name}
+checkpoint: best_val_iou
+num_workers: ${.run_type.num_workers}
+
+# ---- task settings ----
+input_dir: ???           # folder with .las/.laz files, projected CRS in meters
+pattern: "*.la[sz]"
+output_file: null        # default: <input_dir>_buildings.geojson
+gsd: 0.25                # m per pixel the model was trained at -> window = in_size * gsd = 56 m
+batch_size: 16           # windows per forward pass
+min_points: 500          # skip windows with fewer points
+drop_noise: true         # drop ASPRS noise classes 7 and 18
+keep: all                # all: every predicted polygon | largest: only the largest polygon per file
+merge_border_polygons: true  # for buildings larger than one window: merge parts cut by window borders
+merge_tolerance: 0.5     # [m]
+
+hydra:
+  run:
+    dir: outputs/predict_dim/${now:%Y-%m-%d_%H-%M-%S}
